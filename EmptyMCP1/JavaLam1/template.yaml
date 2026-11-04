@@ -1,0 +1,54 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: JavaLam1 - the same Java code exposed two ways
+
+Resources:
+  # Option 1: API Gateway (REST API) -> ApiGatewayHandler
+  ApiGatewayFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.example.ApiGatewayHandler::handleRequest
+      Runtime: java17
+      CodeUri: target/JavaLam1-1.0.jar
+      MemorySize: 512
+      Timeout: 15
+      Architectures:
+        - x86_64
+      Events:
+        Greet:
+          Type: Api
+          Properties:
+            Path: /greet
+            Method: post
+
+  # Option 2: Lambda Function URL -> FunctionHandler
+  FunctionUrlFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: com.example.FunctionHandler::handleRequest
+      Runtime: java17
+      CodeUri: target/JavaLam1-1.0.jar
+      MemorySize: 512
+      Timeout: 15
+      Architectures:
+        - x86_64
+
+  FunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      TargetFunctionArn: !GetAtt FunctionUrlFunction.Arn
+      AuthType: NONE
+
+  FunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunctionUrl
+      FunctionName: !Ref FunctionUrlFunction
+      Principal: '*'
+      FunctionUrlAuthType: NONE
+
+Outputs:
+  ApiGatewayUrl:
+    Value: !Sub 'https://${ServerlessRestApi}.execute-api.${AWS::Region}.amazonaws.com/Prod/greet'
+  FunctionUrl:
+    Value: !GetAtt FunctionUrl.FunctionUrl

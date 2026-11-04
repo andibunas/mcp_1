@@ -1,0 +1,10 @@
+{
+  "httpMethod": "POST",
+  "path": "/greet",
+  "headers": {
+    "Content-Type": "application/json",
+    "X-Request-Id": "abc-123"
+  },
+  "body": "{\"name\":\"Andi\",\"language\":\"es\"}",
+  "isBase64Encoded": false
+}
