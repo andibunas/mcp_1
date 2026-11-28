@@ -1,0 +1,5 @@
+{
+  "name": "hello-world",
+  "version": "1.0.0",
+  "description": "A minimal example plugin with a skill that greets someone by name using a Python script."
+}
