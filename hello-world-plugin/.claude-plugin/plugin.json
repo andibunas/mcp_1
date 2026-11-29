@@ -1,5 +1,11 @@
 {
   "name": "hello-world",
-  "version": "1.0.0",
-  "description": "A minimal example plugin with a skill that greets someone by name using a Python script."
+  "displayName": "Hello World",
+  "version": "1.1.0",
+  "description": "Example base plugin: a greeting skill with a Python script, a subagent, a slash command, a SessionStart hook, and a remote MCP server.",
+  "author": {
+    "name": "Your Name"
+  },
+  "license": "MIT",
+  "keywords": ["example", "starter", "template"]
 }

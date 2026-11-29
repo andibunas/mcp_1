@@ -1,35 +1,65 @@
-## skill bundled with python code
+# hello-world plugin
 
+A base plugin that shows the main pieces a Claude plugin can contain.
 
-Yes. A Claude plugin can bundle a skill together with Python scripts, and the plugin can be installed in Claude Desktop. The skill's instructions tell Claude when and how to run the script, and Claude runs it with its shell tool.
-
-**Typical layout**
+## Layout
 
 ```
-my-plugin/
-├── .claude-plugin/
-│   └── plugin.json          # manifest: name, version, description
-└── skills/
-    └── my-skill/
-        ├── SKILL.md         # instructions: when to use it, how to run the script
-        ├── scripts/
-        │   └── do_thing.py  # the Python code
-        ├── requirements.txt # optional dependencies
-        └── reference.md     # optional extra docs
+hello-world-plugin/
+├── .claude-plugin/plugin.json      # manifest: name, version, metadata
+├── .mcp.json                       # remote MCP server (https URL, runs off your machine)
+├── skills/hello-world/
+│   ├── SKILL.md                    # skill instructions
+│   └── scripts/hello.py            # Python script the skill runs
+├── agents/greeter.md               # subagent Claude can delegate to
+├── commands/about.md               # slash command: /hello-world:about
+├── hooks/hooks.json                # SessionStart hook
+└── README.md
 ```
 
-The Claude Code plugin docs show the same idea: skills are discovered automatically when the plugin is installed, and a skill folder can include a `scripts/` directory. Plugins also can include other pieces, such as agents and hooks, which are scripts that run at defined points in a session.
+## What each piece does
 
-**Installing it**
+- **Skill** (`skills/`): instructions plus optional scripts. Claude loads it when a request matches its description.
+- **Agent** (`agents/`): a separate assistant with its own system prompt and context.
+- **Command** (`commands/`): a slash command. New plugins usually use skills instead.
+- **Hook** (`hooks/hooks.json`): a shell command, HTTP call, or prompt that runs on a lifecycle event such as SessionStart or PostToolUse.
+- **MCP server** (`.mcp.json`): external tools. A `type: "http"` server with an `https://` URL runs on a remote host, so it works in Claude Desktop (Cowork) and claude.ai without a local process. A `command`-based server runs on your computer instead.
 
-In Claude Desktop, open Customize, then Plugins. From there you can browse the marketplace, add another marketplace by URL, or upload a plugin file you already have. On Team and Enterprise plans, an administrator can also require a plugin for everyone in the organization. I'd check the exact menu labels in your app, since the UI may have changed.
+## Before you ship it
 
-**Things to know**
+1. Replace `https://example.com/mcp` in `.mcp.json` with your real server URL, or delete the entry. The placeholder will not connect.
+2. Replace the author name and license in `plugin.json`.
+3. Validate the manifest with `claude plugin validate ./hello-world-plugin` (Claude Code).
+4. Upload the folder as a zip in Customize → Plugins, or install it with `claude --plugin-dir ./hello-world-plugin` for a test session.
 
-- **Dependencies:** Scripts run in Claude's workspace, not on your machine, so any imports the script needs have to be installed there, usually with `pip install -r requirements.txt`. The workspace's network access is limited to package registries and a few other hosts, so the script can't freely call arbitrary websites.
-- **Access to your files:** The script can only see files that are in the workspace or that you attach or connect. It can't reach your local disk unless the desktop app is connected to a folder.
-- **Execution vs. instructions:** A skill is instructions plus optional scripts. If you need Claude to call Python functions as structured tools with defined inputs and outputs, package the code as an MCP server instead. A plugin can bundle an MCP server through an `.mcp.json` file, and Claude Desktop can also run local MCP servers. Which option fits depends on whether you want Claude to run a script on demand or call tools with a stable interface.
-- **Trust:** Any code you install runs with the access the plugin gets, so install only plugins from sources you trust.
+## Not included
 
-If you tell me what the Python code should do, I can scaffold a plugin with a skill, a script, and a manifest that you can install and test.
+- `bin/` executables: Claude Desktop (Cowork) and claude.ai will refuse to install a plugin with a top-level `bin/`.
+- LSP servers, output styles, themes, and `settings.json`: these load in Claude Code only.
+
+
+# expanded
+
+I added the other plugin pieces to the example and packaged it as `hello-world-plugin.zip`. `claude plugin validate` passes.
+
+**What each piece is and what I added**
+
+- **Skill** (`skills/hello-world/`): instructions plus the Python script. Claude loads it when a request matches its description. This was already there.
+- **Agent** (`agents/greeter.md`): a subagent with its own system prompt and context. Claude can hand it a task, such as writing a greeting card. The frontmatter sets `name`, `description`, and `model`.
+- **Slash command** (`commands/about.md`): runs as `/hello-world:about`. The Anthropic docs say new plugins should use skills instead, so treat this as an example of the older format.
+- **Hook** (`hooks/hooks.json`): a shell command that runs on a lifecycle event. This one echoes a line at SessionStart. Hooks are the way to run code automatically, such as formatting after every file edit.
+- **MCP server** (`.mcp.json`): gives Claude external tools. The entry uses `"type": "http"` with an `https://` URL, so the server runs on a remote host and not on your computer.
+
+**Running an MCP server off your machine in Claude Desktop**
+
+Claude Desktop runs plugins through Cowork. Cowork loads a remote MCP server that has a fixed URL, and you connect it from the plugin's Connectors tab. A local server started by a command loads only when the Cowork session runs on your computer. claude.ai ignores local servers entirely.
+
+The `.mcp.json` in the example points to `https://example.com/mcp`, which is a placeholder. Replace it with your real server URL or delete the entry. The validator also flagged two items for the public directory: an icon and a privacy policy URL. You can ignore those for personal use.
+
+**Other pieces I left out, and why**
+
+- `bin/` executables: Cowork and claude.ai refuse to install a plugin that has a top-level `bin/` folder.
+- LSP servers, output styles, themes, `settings.json`, monitors: these load only in Claude Code.
+
+The README in the zip lists the layout and the steps to test and ship the plugin. I built this from my copy in `/home/claude`, not from the version you changed on your machine, so if you want your edit kept, tell me what changed and I'll merge it in.
 
