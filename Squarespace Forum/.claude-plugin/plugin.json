@@ -1,0 +1,11 @@
+{
+  "name": "squarespace-forum",
+  "displayName": "Squarespace Forum",
+  "version": "0.1.0",
+  "description": "Reads a Squarespace community forum listing, parses each topic's conversation with bundled Python scripts, and summarizes the topics.",
+  "author": {
+    "name": "Your Name"
+  },
+  "license": "MIT",
+  "keywords": ["squarespace", "forum", "scraping", "summarize"]
+}
