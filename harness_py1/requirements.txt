@@ -1,0 +1,4 @@
+# Needed only for --backend anthropic
+anthropic>=0.40
+# Needed only for --backend agent-sdk (requires Python 3.10+)
+claude-agent-sdk>=0.2.189
