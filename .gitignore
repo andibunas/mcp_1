@@ -39,9 +39,6 @@ ScaffoldingReadMe.txt
 # dotenv environment variables file
 .env
 
-# Claude memory
-.claude/memory*
-
 # Others
 ~$*
 *~
@@ -58,3 +55,6 @@ CodeCoverage/
 *.VisualState.xml
 TestResult.xml
 nunit-*.xml
+
+# hook_logger output (may contain tool input/output)
+hook_logger/logs/
