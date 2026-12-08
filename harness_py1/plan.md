@@ -44,3 +44,36 @@ harness_py1/
 2. `env -u ANTHROPIC_API_KEY python main.py --backend anthropic --prompt hi` exits 1 with a clear message.
 3. With a key or login: run `anthropic` and `agent-sdk` with a prompt that uses the tools, and compare the logs.
 4. Apply the High and Medium items in `review-output.md`, then re-run the review.
+
+---
+
+## Change: cost logging in `Log`, with `caller` and `session_id` columns
+
+### Goal
+- The cost CSV writer lives in `harness/log.py` (`Log.cost`). Both the agent and anthropic flows call it.
+- Python file append only. The bash echo writer is removed.
+- First column is `caller`: `agent`, `anthropic`, or `anthropic_total`.
+- Second column is `session_id`.
+
+### Design
+- Columns: `caller, session_id, time_stamp, cost_usd, input_tokens, output_tokens, thinking_tokens, cache_creation_input_tokens, cache_read_input_tokens, ephemeral_1h_input_tokens, fallback_credit`.
+- `agent`: one row per run, from `ResultMessage`. `session_id` is the SDK session id. `cost_usd` is `total_cost_usd`.
+- `anthropic`: one row per Messages API call, logged in `step()`. `session_id` is a per-run UUID. `cost_usd` is blank, because the API returns no cost.
+- `anthropic_total`: one row per run, written in a `finally` after the loop. It sums the run's call tokens. Same UUID as its call rows.
+- `Log.cost(caller, session_id, values)` never raises. It writes the header when the file is missing or empty.
+- `loop.py` is unchanged. Stub writes nothing.
+- Existing `logs/running_cost.csv` is ignored. The user renames it, so the new header starts fresh.
+
+### Decisions
+- Anthropic `cost_usd`: blank. Filling it needs a per-model price table, which is not yet provided.
+- Total row written in `finally`, so partial totals are kept if a run errors.
+- Review findings 1 and 5 fixed (README, plan). Finding 6 applied: `time_stamps` renamed to `time_stamp`. Findings 2, 3 and 4 left as is.
+
+### Status
+- Built: `harness/log.py`, `harness/backends/agent_sdk.py`, `harness/backends/anthropic_sdk.py`, `README.md`.
+- Verified: compiles; stub run passes with `.venv` Python 3.15; mocked anthropic run writes 2 call rows and 1 `anthropic_total` row with correct sums; `Log.cost` writes header and rows to a scratch file.
+- Not run: real `agent-sdk` and `anthropic` calls (need a key or `claude login`).
+- Review: the first review returned no `VERDICT:` line, so it was treated as FAIL. Fixes were applied as listed above. No new review run yet.
+- Not committed. Commit notes need your confirmation first.
+- Note: `main.py` prints `ANTHROPIC_API_KEY` in plain text. Pre-existing; not changed.
+- Note: `main.py` uses nested same-quote f-strings, which need Python 3.12+. The system `python3` is 3.9.6; use `.venv/bin/python`.

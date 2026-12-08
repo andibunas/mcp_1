@@ -14,70 +14,29 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import subprocess
 import sys
-from datetime import datetime
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Dict, Optional
 
 from .. import tools
 from ..log import Log
 
 SERVER_NAME = "harness"
 
-temp_path = Path(__file__).resolve()
-COST_CSV = Path(__file__).resolve().parents[2] / "logs" / "running_cost.csv"
-COST_COLUMNS = [
-    "time_stamps",
-    "cost_usd",
-    "input_tokens",
-    "output_tokens",
-    "thinking_tokens",
-    "cache_creation_input_tokens",
-    "cache_read_input_tokens",
-    "ephemeral_1h_input_tokens",
-    "fallback_credit",
-]
-
-print(f"agent-sdk backend: logging cost to {COST_CSV} (if SDK reports it)")
-
-def _append_line(line: str) -> None:
-    """Append one line to COST_CSV with bash echo, creating the file and header if needed."""
-    COST_CSV.parent.mkdir(parents=True, exist_ok=True)
-    if not COST_CSV.exists() or COST_CSV.stat().st_size == 0:
-        subprocess.run(
-            ["bash", "-c", 'echo "$1" >> "$2"', "bash", ",".join(COST_COLUMNS), str(COST_CSV)],
-            check=True,
-        )
-    subprocess.run(["bash", "-c", 'echo "$1" >> "$2"', "bash", line, str(COST_CSV)], check=True)
-
-
-def _append_line_python(line: str) -> None:
-    """Same as _append_line, using Python file append instead of bash echo. Not called yet."""
-    COST_CSV.parent.mkdir(parents=True, exist_ok=True)
-    with COST_CSV.open("a", encoding="utf-8") as f:
-        if f.tell() == 0:
-            f.write(",".join(COST_COLUMNS) + "\n")
-        f.write(line + "\n")
-
-
-def _log_cost_row(msg: Any) -> None:
-    """Append the run's cost and token usage. Fields the SDK does not report stay blank."""
+def _cost_values(msg: Any) -> Dict[str, Any]:
+    """Map the SDK ResultMessage to the CSV fields. Fields the SDK does not report stay blank."""
     usage = msg.usage or {}
     cache_creation = usage.get("cache_creation") or {}
     output_details = usage.get("output_tokens_details") or {}
-    values = [
-        datetime.now().astimezone().isoformat(timespec="seconds"),
-        msg.total_cost_usd,
-        usage.get("input_tokens"),
-        usage.get("output_tokens"),
-        output_details.get("thinking_tokens"),
-        usage.get("cache_creation_input_tokens"),
-        usage.get("cache_read_input_tokens"),
-        cache_creation.get("ephemeral_1h_input_tokens"),
-        usage.get("fallback_credit"),
-    ]
-    _append_line(",".join("" if v is None else str(v) for v in values))
+    return {
+        "cost_usd": msg.total_cost_usd,
+        "input_tokens": usage.get("input_tokens"),
+        "output_tokens": usage.get("output_tokens"),
+        "thinking_tokens": output_details.get("thinking_tokens"),
+        "cache_creation_input_tokens": usage.get("cache_creation_input_tokens"),
+        "cache_read_input_tokens": usage.get("cache_read_input_tokens"),
+        "ephemeral_1h_input_tokens": cache_creation.get("ephemeral_1h_input_tokens"),
+        "fallback_credit": usage.get("fallback_credit"),
+    }
 
 
 def _load_sdk() -> Any:
@@ -138,10 +97,7 @@ def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional
                         log.tool_call(block.name, block.input)
             elif isinstance(msg, sdk.ResultMessage):
                 log.usage({"cost_usd": msg.total_cost_usd, "usage": msg.usage, "stop": msg.stop_reason})
-                try:
-                    _log_cost_row(msg)
-                except Exception as exc:  # a logging failure must not abort the run
-                    log.info(f"cost log not written: {exc}")
+                log.cost("agent", msg.session_id, _cost_values(msg))
                 if msg.is_error:
                     log.info(f"error: {msg.subtype} {msg.errors or ''}")
                 final = msg.result
