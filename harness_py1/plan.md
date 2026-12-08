@@ -56,13 +56,13 @@ harness_py1/
 - Second column is `session_id`.
 
 ### Design
-- Columns: `caller, session_id, time_stamp, cost_usd, input_tokens, output_tokens, thinking_tokens, cache_creation_input_tokens, cache_read_input_tokens, ephemeral_1h_input_tokens, fallback_credit`.
+- Columns: `caller, session_id, time_stamp, cost_usd, input_tokens, output_tokens, thinking_tokens, cache_creation_input_tokens, cache_read_input_tokens, ephemeral_1h_input_tokens, fallback_credit, service_tier, speed`.
 - `agent`: one row per run, from `ResultMessage`. `session_id` is the SDK session id. `cost_usd` is `total_cost_usd`.
 - `anthropic`: one row per Messages API call, logged in `step()`. `session_id` is a per-run UUID. `cost_usd` is blank, because the API returns no cost.
 - `anthropic_total`: one row per run, written in a `finally` after the loop. It sums the run's call tokens. Same UUID as its call rows.
-- `Log.cost(caller, session_id, values)` never raises. It writes the header when the file is missing or empty.
+- Cost file setup runs once, in `Log.__init__` via `_prepare_cost_csv()`. It creates the folder, writes the header if the file is missing or empty, and moves aside a file whose header differs from `COST_COLUMNS` (renamed to `running_cost_old_<timestamp>.csv`).
+- `Log.cost(caller, session_id, values)` only appends one row. It never raises.
 - `loop.py` is unchanged. Stub writes nothing.
-- Existing `logs/running_cost.csv` is ignored. The user renames it, so the new header starts fresh.
 
 ### Decisions
 - Anthropic `cost_usd`: blank. Filling it needs a per-model price table, which is not yet provided.

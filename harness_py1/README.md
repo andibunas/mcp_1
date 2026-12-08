@@ -43,7 +43,7 @@ For `agent-sdk` on a plan: `claude login` once, and make sure `ANTHROPIC_API_KEY
 - `--max-turns N` (default 8)
 - `--model NAME` (defaults: `claude-sonnet-5-5` for anthropic; the SDK's default for agent-sdk)
 
-## Cost log (agent-sdk)
+## Cost log (agent-sdk and anthropic)
 
 Cost rows go to `logs/running_cost.csv` (created on first run, with a header row). All writes go through `Log.cost()` in `harness/log.py`, which appends with Python file I/O.
 

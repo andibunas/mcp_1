@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -26,30 +27,59 @@ COST_COLUMNS = [
     "cache_read_input_tokens",
     "ephemeral_1h_input_tokens",
     "fallback_credit",
+    "service_tier",
+    "speed",
 ]
 
 
 class Log:
     def __init__(self, backend: str) -> None:
         self.backend = backend
+        self.cost_csv = COST_CSV
         print(f"{GREEN}================================")
         print(f"*****   backend: {backend}   ")
         print(f"================================{RESET}")
+        # One-time setup: runs here, not on every cost() call.
+        self._prepare_cost_csv()
+
+    def _prepare_cost_csv(self) -> None:
+        """Locate the cost CSV, move aside a file with an old header, and write the header
+        if the file is new or empty. Runs once from __init__. Never raises."""
+        try:
+            self.cost_csv.parent.mkdir(parents=True, exist_ok=True)
+            if self.cost_csv.exists() and self.cost_csv.stat().st_size > 0:
+                with self.cost_csv.open(newline="", encoding="utf-8") as f:
+                    existing = next(csv.reader(f), [])
+                if existing != COST_COLUMNS:
+                    # Old schema: move it aside so rows never sit under the wrong header.
+                    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+                    archived = self.cost_csv.with_name(
+                        f"{self.cost_csv.stem}_old_{stamp}{self.cost_csv.suffix}")
+                    self.cost_csv.rename(archived)
+                    self.info(f"cost log header changed; old file moved to {archived.name}")
+            if not self.cost_csv.exists() or self.cost_csv.stat().st_size == 0:
+                with self.cost_csv.open("w", newline="", encoding="utf-8") as f:
+                    csv.writer(f).writerow(COST_COLUMNS)
+        except Exception as exc:  # a logging failure must not abort the run
+            self._safe_info(f"cost log setup failed: {exc}")
 
     def cost(self, caller: str, session_id: str, values: Dict[str, Any]) -> None:
-        """Append one row to COST_CSV. Missing fields stay blank. Never raises."""
+        """Append one row to the cost CSV. Missing fields stay blank. Never raises."""
         try:
             row = {"caller": caller, "session_id": session_id,
                    "time_stamp": datetime.now().astimezone().isoformat(timespec="seconds"),
                    **values}
-            line = ",".join("" if row.get(c) is None else str(row[c]) for c in COST_COLUMNS)
-            COST_CSV.parent.mkdir(parents=True, exist_ok=True)
-            with COST_CSV.open("a", encoding="utf-8") as f:
-                if f.tell() == 0:
-                    f.write(",".join(COST_COLUMNS) + "\n")
-                f.write(line + "\n")
+            fields = ["" if row.get(c) is None else row[c] for c in COST_COLUMNS]
+            with self.cost_csv.open("a", newline="", encoding="utf-8") as f:
+                csv.writer(f).writerow(fields)
         except Exception as exc:  # a logging failure must not abort the run
-            self.info(f"cost log not written: {exc}")
+            self._safe_info(f"cost log not written: {exc}")
+
+    def _safe_info(self, msg: str) -> None:
+        try:
+            self.info(msg)
+        except Exception:
+            pass
 
     def turn(self, n: int) -> None:
         print(f"--- turn {n} ---")
