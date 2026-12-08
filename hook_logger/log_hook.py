@@ -21,14 +21,14 @@ LOG_DIR = HERE / "logs"
 LOG_FILE = LOG_DIR / "hooks.jsonl"
 # RAW_LOG_FILE = LOG_DIR / "hooks-raw.jsonl"  # full, unmasked payloads; used only if write_raw() is enabled
 
-MAX_STR = 500      # characters kept per string
+MAX_STR = 2000      # characters kept per string
 MAX_ITEMS = 50     # list items / dict keys kept per container
 MAX_DEPTH = 6      # nesting levels kept
 MASK = "***"
 
 # Keys whose values are replaced with MASK, at any depth (case-insensitive).
 SECRET_KEY = re.compile(
-    r"api[_-]?key|token|password|passwd|secret|authorization|credential|cookie",
+    r"api[_-]?key|token(?!s)|password|passwd|secret|authorization|credential|cookie",
     re.IGNORECASE,
 )
 

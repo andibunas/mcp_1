@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from harness.backends import BACKENDS
@@ -26,6 +27,10 @@ def main(argv=None) -> int:
     result = BACKENDS[args.backend](args.prompt, args.max_turns, args.model, log)
     log.final(result)
     return 0 if result is not None else 1
+
+print(f"Running harness_py1 main.py with Python {sys.version.split()[0]} and file: {__file__} name:{__name__}")
+print(f"anthropic backend: using key {os.environ.get("ANTHROPIC_API_KEY")} ")
+
 
 
 if __name__ == "__main__":

@@ -31,12 +31,20 @@ def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional
     specs = tools.anthropic_specs()
 
     def step(messages: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], str, Optional[object]]:
-        resp = client.messages.create(
-            model=chosen,
-            max_tokens=1024,
-            tools=specs,
-            messages=messages,
-        )
+        try:
+            resp = client.messages.create(
+                model=chosen,
+                max_tokens=1024,
+                tools=specs,
+                messages=messages,
+            )
+        except anthropic.AuthenticationError as e:
+            print(f"Anthropic AuthenticationError: {e}")
+            return [], "error", None
+            # raise
+        except anthropic.APIError as e:
+            print(f"Anthropic APIError: {e}")
+            raise
         content = [block.model_dump(exclude_none=True) for block in resp.content]
         usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}
         return content, resp.stop_reason, usage

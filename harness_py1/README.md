@@ -43,6 +43,24 @@ For `agent-sdk` on a plan: `claude login` once, and make sure `ANTHROPIC_API_KEY
 - `--max-turns N` (default 8)
 - `--model NAME` (defaults: `claude-sonnet-5-5` for anthropic; the SDK's default for agent-sdk)
 
+## Cost log (agent-sdk)
+
+Each finished `agent-sdk` run appends one row to `logs/running_cost.csv` (created on first run, with a header row). The row is written with a bash `echo >>` from `harness/backends/agent_sdk.py`.
+
+| Column | Source |
+|---|---|
+| `time_stamps` | Local time when the run finished, ISO 8601 |
+| `cost_usd` | `total_cost_usd` from the SDK result |
+| `input_tokens` | `usage.input_tokens` |
+| `output_tokens` | `usage.output_tokens` |
+| `thinking_tokens` | `usage.output_tokens_details.thinking_tokens` |
+| `cache_creation_input_tokens` | `usage.cache_creation_input_tokens` |
+| `cache_read_input_tokens` | `usage.cache_read_input_tokens` |
+| `ephemeral_1h_input_tokens` | `usage.cache_creation.ephemeral_1h_input_tokens` |
+| `fallback_credit` | `usage.fallback_credit` |
+
+Blank cells mean the SDK did not return that value. If a run fails to write its row, the harness prints `cost log not written: <reason>` and the run still returns its result. `cost_usd` is the cost of that run only, not a running total. Sum the column to get the total.
+
 ## Tools
 
 Shared by all backends, defined in `harness/tools.py`:
@@ -59,6 +77,7 @@ main.py                    CLI: picks the backend
 harness/loop.py            manual tool loop (stub + anthropic)
 harness/tools.py           tool definitions and sandboxed executor
 harness/log.py            console output, identical across backends
+logs/running_cost.csv      agent-sdk cost and token log (created on first run)
 harness/backends/stub.py
 harness/backends/anthropic_sdk.py
 harness/backends/agent_sdk.py

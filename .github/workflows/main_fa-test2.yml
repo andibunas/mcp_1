@@ -6,7 +6,7 @@ name: Build and deploy dotnet core app to Azure Function App - fa-test2
 on:
   push:
     branches:
-      - 'main'
+      - 'main_not_used'
   workflow_dispatch:
 
 env:
