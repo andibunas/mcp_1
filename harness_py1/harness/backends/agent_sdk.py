@@ -39,6 +39,29 @@ def _cost_values(msg: Any) -> Dict[str, Any]:
     }
 
 
+def _log_auth(log: Log) -> None:
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        log.info("auth: ANTHROPIC_API_KEY is set -> API token billing")
+    else:
+        log.info("auth: no ANTHROPIC_API_KEY -> using `claude login` (plan credit)")
+
+
+def _log_assistant(log: Log, sdk: Any, msg: Any, turn: int) -> None:
+    log.turn(turn)
+    for block in msg.content:
+        if isinstance(block, sdk.TextBlock):
+            log.assistant_text(block.text)
+        elif isinstance(block, sdk.ToolUseBlock):
+            log.tool_call(block.name, block.input)
+
+
+def _log_result(log: Log, msg: Any) -> None:
+    log.usage({"cost_usd": msg.total_cost_usd, "usage": msg.usage, "stop": msg.stop_reason})
+    log.cost("agent", msg.session_id, _cost_values(msg))
+    if msg.is_error:
+        log.info(f"error: {msg.subtype} {msg.errors or ''}")
+
+
 def _load_sdk() -> Any:
     if sys.version_info < (3, 10):
         raise SystemExit(
@@ -68,10 +91,7 @@ def _wrap_tools(sdk: Any) -> list:
 
 def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional[str]:
     sdk = _load_sdk()
-    if os.environ.get("ANTHROPIC_API_KEY"):
-        log.info("auth: ANTHROPIC_API_KEY is set -> API token billing")
-    else:
-        log.info("auth: no ANTHROPIC_API_KEY -> using `claude login` (plan credit)")
+    _log_auth(log)
 
     server = sdk.create_sdk_mcp_server(name=SERVER_NAME, tools=_wrap_tools(sdk))
     options = sdk.ClaudeAgentOptions(
@@ -89,17 +109,9 @@ def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional
         async for msg in sdk.query(prompt=prompt, options=options):
             if isinstance(msg, sdk.AssistantMessage):
                 turn += 1
-                log.turn(turn)
-                for block in msg.content:
-                    if isinstance(block, sdk.TextBlock):
-                        log.assistant_text(block.text)
-                    elif isinstance(block, sdk.ToolUseBlock):
-                        log.tool_call(block.name, block.input)
+                _log_assistant(log, sdk, msg, turn)
             elif isinstance(msg, sdk.ResultMessage):
-                log.usage({"cost_usd": msg.total_cost_usd, "usage": msg.usage, "stop": msg.stop_reason})
-                log.cost("agent", msg.session_id, _cost_values(msg))
-                if msg.is_error:
-                    log.info(f"error: {msg.subtype} {msg.errors or ''}")
+                _log_result(log, msg)
                 final = msg.result
         return final
 

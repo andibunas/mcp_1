@@ -29,6 +29,37 @@ def _log_debug(log: Log, resp: Any) -> None:
             pass
 
 
+def _usage_values(usage: Any) -> Dict[str, Any]:
+    """Map one API response's usage to the CSV fields. Fields the API does not report stay None."""
+    # thinking tokens are a breakdown of output_tokens, not an addition to it.
+    details = getattr(usage, "output_tokens_details", None)
+    cache_detail = getattr(usage, "cache_creation", None)
+    return {
+        "input_tokens": usage.input_tokens,
+        "output_tokens": usage.output_tokens,
+        "thinking_tokens": getattr(details, "thinking_tokens", None),
+        "cache_creation_input_tokens": getattr(usage, "cache_creation_input_tokens", None),
+        "cache_read_input_tokens": getattr(usage, "cache_read_input_tokens", None),
+        "ephemeral_1h_input_tokens": getattr(cache_detail, "ephemeral_1h_input_tokens", None),
+        "service_tier": getattr(usage, "service_tier", None),
+        "speed": getattr(usage, "speed", None),
+    }
+
+
+def _new_totals() -> Dict[str, int]:
+    return {"input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0,
+            "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0}
+
+
+def _add_totals(totals: Dict[str, int], values: Dict[str, Any]) -> None:
+    for key in totals:
+        value = values.get(key)
+        # Only plain ints are summed; anything else is skipped so the total never raises.
+        if isinstance(value, int) and not isinstance(value, bool):
+            totals[key] += value
+
+
 def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional[str]:
     if not os.environ.get("ANTHROPIC_API_KEY"):
         raise SystemExit(
@@ -44,9 +75,7 @@ def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional
     chosen = model or DEFAULT_MODEL
     specs = tools.anthropic_specs()
     session_id = str(uuid.uuid4())
-    totals: Dict[str, int] = {"input_tokens": 0, "output_tokens": 0, "thinking_tokens": 0,
-                              "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0,
-                              "ephemeral_1h_input_tokens": 0}
+    totals = _new_totals()
     calls = 0
 
     def step(messages: List[Dict[str, Any]]) -> Tuple[List[Dict[str, Any]], str, Optional[object]]:
@@ -68,26 +97,10 @@ def run(prompt: str, max_turns: int, model: Optional[str], log: Log) -> Optional
             raise
         usage = {"input_tokens": resp.usage.input_tokens, "output_tokens": resp.usage.output_tokens}
         # One row per API call. The Messages API reports no cost, so cost_usd stays blank.
-        # thinking tokens are a breakdown of output_tokens, not an addition to it.
-        details = getattr(resp.usage, "output_tokens_details", None)
-        cache_detail = getattr(resp.usage, "cache_creation", None)
-        values = {
-            "input_tokens": resp.usage.input_tokens,
-            "output_tokens": resp.usage.output_tokens,
-            "thinking_tokens": getattr(details, "thinking_tokens", None),
-            "cache_creation_input_tokens": getattr(resp.usage, "cache_creation_input_tokens", None),
-            "cache_read_input_tokens": getattr(resp.usage, "cache_read_input_tokens", None),
-            "ephemeral_1h_input_tokens": getattr(cache_detail, "ephemeral_1h_input_tokens", None),
-            "service_tier": getattr(resp.usage, "service_tier", None),
-            "speed": getattr(resp.usage, "speed", None),
-        }
+        values = _usage_values(resp.usage)
         log.cost("anthropic", session_id, values)
         calls += 1
-        for key in totals:
-            value = values.get(key)
-            # Only plain ints are summed; anything else is skipped so the total never raises.
-            if isinstance(value, int) and not isinstance(value, bool):
-                totals[key] += value
+        _add_totals(totals, values)
         content = [block.model_dump(exclude_none=True) for block in resp.content]
         return content, resp.stop_reason, usage
 
