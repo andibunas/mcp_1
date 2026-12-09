@@ -1,2 +1,6 @@
 # Python dependencies for the vector database project.
-# Add packages here as they are needed, e.g. a vector DB client.
+# Upper bounds keep a future major release from breaking the code silently.
+# Verified with lancedb 0.42.1, pyarrow 26.0.1 and sentence-transformers 6.3.0.
+lancedb>=0.42.1,<0.43
+pyarrow>=26.0.1,<27
+sentence-transformers>=6.3.0,<7
