@@ -1,0 +1,27 @@
+{
+  "name": "harness_ts1",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript agent loop with three interchangeable backends: stub, anthropic, agent-sdk",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "tsx src/main.ts",
+    "stub": "tsx src/main.ts --backend stub",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.337",
+    "@anthropic-ai/sdk": "^1.18.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
