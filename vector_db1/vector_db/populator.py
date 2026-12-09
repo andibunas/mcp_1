@@ -14,9 +14,10 @@ import pyarrow as pa
 logger = logging.getLogger(__name__)
 
 PROJECT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_DB_PATH = PROJECT_DIR / "data"
+DATA_DIR = PROJECT_DIR / "data"
+DEFAULT_DB_PATH = DATA_DIR / "full"
 DEFAULT_TABLE = "records"
-DEFAULT_RECORDS_FILE = DEFAULT_DB_PATH / "records.json"
+DEFAULT_RECORDS_FILE = DATA_DIR / "records.json"
 
 # Matches the output size of the default embedding model.
 MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"

@@ -6,7 +6,7 @@ from sentence_transformers import SentenceTransformer
 
 # Anchored to the project folder so populate and search find the same database
 # no matter which directory the script is started from.
-DB_PATH = Path(__file__).resolve().parent.parent / "lancedb_data"
+DB_PATH = Path(__file__).resolve().parent.parent / "data" / "basic"
 TABLE_NAME = "docs"
 MODEL_NAME = "all-MiniLM-L6-v2"   # 384-dim, runs on CPU. Must match between populate and search.
 

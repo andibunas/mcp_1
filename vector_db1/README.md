@@ -1,6 +1,6 @@
 # Vector Database Project
 
-A Python project that populates LanceDB vector databases: `data/` for `--populate`, and `lancedb_data/` for `--populate=basic`. Basic search runs with `--search`.
+A Python project that populates LanceDB vector databases under `data/`: `data/full/` for `--populate` (or `--populate=full`), and `data/basic/` for `--populate=basic`. Basic search runs with `--search`.
 
 ## Requirements
 
@@ -41,7 +41,7 @@ python3 main.py --populate
 Expected output:
 
 ```
-Inserted 8 rows into 'records' at <project>/data (table now has 8 rows).
+Inserted 8 rows into 'records' at <project>/data/full (table now has 8 rows).
 ```
 
 Running it again appends 8 more rows. Ids are not unique across runs: sample records and records without an `id` reuse ids 1, 2, 3, and so on. Use `--wipe` to start over.
@@ -79,7 +79,7 @@ All vectors in a table must have the same length. Appending vectors of a differe
 
 ### Basic populate (`--populate=basic`)
 
-A separate, simpler populate that embeds three fixed sample texts with `all-MiniLM-L6-v2` and writes them to the table `docs` in `lancedb_data/` (created in the project folder). Each run replaces the table, so running it again does not add rows. It does not use the options above; combining it with `--source`, `--file`, `--vectors` or `--wipe` is an error.
+A separate, simpler populate that embeds three fixed sample texts with `all-MiniLM-L6-v2` and writes them to the table `docs` in `data/basic/` (created in the project folder). Each run replaces the table, so running it again does not add rows. It does not use the options above; combining it with `--source`, `--file`, `--vectors` or `--wipe` is an error.
 
 ```bash
 python3 main.py --populate=basic
@@ -88,7 +88,7 @@ python3 main.py --populate=basic
 Expected output:
 
 ```
-Inserted 3 rows into 'docs' at <project>/lancedb_data.
+Inserted 3 rows into 'docs' at <project>/data/basic.
 ```
 
 Search the `docs` table from any later run (it does not need to be the same run as populate):
@@ -116,7 +116,6 @@ The same search is available in code as `BasicPopulator().search(query, topic=No
 - `vector_db/basic.py` — `BasicPopulator` class: `--populate=basic` and the `search()` method
 - `vector_db/__init__.py` — package marker and export
 - `requirements.txt` — Python dependencies (`lancedb`, `sentence-transformers`)
-- `data/` — LanceDB database files for `--populate` (created on first populate, git-ignored)
-- `lancedb_data/` — LanceDB files for `--populate=basic` (git-ignored)
+- `data/` — all LanceDB files (git-ignored): `data/full/` for `--populate`, `data/basic/` for `--populate=basic`, and `data/records.json` as the default input for `--source file`
 - `plan.md` — implementation plan
-- `.gitignore` — ignores the virtual environment, Python cache files, `data/`, and `lancedb_data/`
+- `.gitignore` — ignores the virtual environment, Python cache files, and `data/`
