@@ -1,0 +1,2 @@
+# Python dependencies for the vector database project.
+# Add packages here as they are needed, e.g. a vector DB client.
