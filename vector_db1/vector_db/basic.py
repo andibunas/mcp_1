@@ -1,3 +1,4 @@
+from functools import lru_cache
 from pathlib import Path
 
 import lancedb
@@ -7,15 +8,22 @@ from sentence_transformers import SentenceTransformer
 # no matter which directory the script is started from.
 DB_PATH = Path(__file__).resolve().parent.parent / "lancedb_data"
 TABLE_NAME = "docs"
+MODEL_NAME = "all-MiniLM-L6-v2"   # 384-dim, runs on CPU. Must match between populate and search.
 
 
-class BasicPulator:
+@lru_cache(maxsize=1)
+def _get_model() -> SentenceTransformer:
+    # Loaded on first use, then kept for the rest of the process.
+    return SentenceTransformer(MODEL_NAME)
+
+
+class BasicPopulator:
 
     def __init__(self):
-        self.model = SentenceTransformer("all-MiniLM-L6-v2")   # 384-dim, runs on CPU
+        self.model = _get_model()                              # shared by all instances
         self.db = lancedb.connect(str(DB_PATH))                # a folder, no server
 
-    def populate(self):
+    def populate(self) -> int:
         docs = [
             {"id": 1, "topic": "databases", "text": "SQLite is a small embedded relational database stored in a single file."},
             {"id": 2, "topic": "databases", "text": "Vector databases store embeddings and find the most similar items to a query."},
@@ -25,8 +33,9 @@ class BasicPulator:
         # 1. Embed and store
         vecs = self.model.encode([d["text"] for d in docs], normalize_embeddings=True)
         records = [{**d, "vector": v.tolist()} for d, v in zip(docs, vecs)]
-        table = self.db.create_table(TABLE_NAME, data=records, mode="overwrite")
-
+        
+        self.db.create_table(TABLE_NAME, data=records, mode="overwrite")
+        return len(records)
 
     def _open_table(self):
         # Opens the table written by an earlier populate() run.
@@ -37,18 +46,21 @@ class BasicPulator:
                 f"Table '{TABLE_NAME}' not found in {DB_PATH}. Run populate() first. ({exc})"
             ) from None
 
-    def search(self):
-        # 2. Retrieve
+    def search(self, query: str, topic: str | None = None, limit: int = 2) -> list[dict]:
+        """Return the closest rows to `query`, optionally only rows with this topic."""
         table = self._open_table()
-        q = self.model.encode(["how do I find similar embeddings?"], normalize_embeddings=True)[0].tolist()
-        hits = table.search(q, vector_column_name="vector").metric("cosine").limit(2).to_list()
-        for h in hits:
-            print(h["id"], round(1 - h["_distance"], 3), h["text"])   # similarity = 1 - distance
-
-        # Metadata filter: only search within a topic
-        hits = (table.search(q, vector_column_name="vector")
-                .metric("cosine")
-                .where("topic = 'food'", prefilter=True)
-                .limit(2).to_list())
-
-
+        q = self.model.encode([query], normalize_embeddings=True)[0].tolist()
+        search = (table.search(q, vector_column_name="vector")
+                  .metric("cosine")
+                  .select(["id", "topic", "text", "_distance"]))
+        if topic is not None:
+            # Single quotes are doubled so the topic cannot change the filter expression.
+            safe_topic = topic.replace("'", "''")
+            search = search.where(f"topic = '{safe_topic}'", prefilter=True)
+        hits = search.limit(limit).to_list()
+        # Similarity = 1 - cosine distance.
+        return [
+            {"id": h["id"], "topic": h["topic"], "text": h["text"],
+             "similarity": round(1 - h["_distance"], 3)}
+            for h in hits
+        ]
